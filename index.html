@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartTrans - 智能文档翻译</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #080c10;
+    --bg-card: rgba(14, 20, 28, 0.85);
+    --bg-input: rgba(10, 15, 22, 0.9);
+    --border: rgba(0, 232, 118, 0.12);
+    --border-focus: rgba(0, 232, 118, 0.35);
+    --accent: #00e878;
+    --accent-dim: #00c864;
+    --accent-glow: rgba(0, 232, 120, 0.18);
+    --text-primary: #e8ecef;
+    --text-secondary: #8896a4;
+    --text-dim: #566372;
+    --danger: #ff4d5a;
+    --warning: #f0a030;
+    --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
+    --font-sans: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* 背景图案 */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(0,232,120,0.03) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 70%, rgba(0,200,255,0.02) 0%, transparent 50%),
+      url("data:image/svg+xml,%3Csvg width='60' height='60' xmlns='http://www.w3.org/2000/svg'%3E%3Cdefs%3E%3Cpattern id='g' width='60' height='60' patternUnits='userSpaceOnUse'%3E%3Cpath d='M0 0h60v60H0z' fill='none'/%3E%3Cpath d='M30 2v56M2 30h56' stroke='%2300e878' stroke-width='0.3' opacity='0.06'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='100%25' height='100%25' fill='url(%23g)'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* 扫描线效果 */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.015) 2px, rgba(0,0,0,0.015) 4px);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 主容器 */
+  .app-container {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 780px;
+    padding: 24px;
+    animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(28px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 标题区域 */
+  .header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .header .logo-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px; height: 56px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(0,232,120,0.15), rgba(0,200,255,0.08));
+    border: 1px solid rgba(0,232,120,0.2);
+    margin-bottom: 16px;
+    font-size: 24px;
+  }
+
+  .header h1 {
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+  }
+
+  .header h1 span {
+    background: linear-gradient(135deg, var(--accent), #00d4ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .header .subtitle {
+    font-size: 14px;
+    color: var(--text-secondary);
+    font-weight: 300;
+    letter-spacing: 0.04em;
+  }
+
+  /* 主卡片 */
+  .main-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    margin-bottom: 16px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.02);
+  }
+
+  /* 输入区域 */
+  .input-group {
+    margin-bottom: 22px;
+  }
+
+  .input-group:last-of-type { margin-bottom: 0; }
+
+  .input-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .input-label .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+
+  .path-input-wrap {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .path-input {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0 14px;
+    transition: border-color var(--transition), box-shadow var(--transition);
+  }
+
+  .path-input:focus-within {
+    border-color: var(--border-focus);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .path-input.has-file {
+    border-color: rgba(0,232,120,0.2);
+  }
+
+  .path-input .file-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+    opacity: 0.6;
+  }
+
+  .path-input input[type="text"] {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    padding: 12px 0;
+    letter-spacing: 0.01em;
+  }
+
+  .path-input input[type="text"]::placeholder {
+    color: var(--text-dim);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: rgba(255,255,255,0.03);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all var(--transition);
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+  }
+
+  .btn:hover {
+    background: rgba(0,232,120,0.06);
+    border-color: var(--border-focus);
+    color: var(--text-primary);
+  }
+
+  .btn:active { transform: scale(0.97); }
+
+  .btn.primary {
+    background: linear-gradient(135deg, rgba(0,232,120,0.18), rgba(0,220,130,0.08));
+    border-color: rgba(0,232,120,0.3);
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 15px;
+    padding: 14px 36px;
+    letter-spacing: 0.04em;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn.primary::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, var(--accent), #00d4ff);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .btn.primary:hover {
+    border-color: rgba(0,232,120,0.5);
+    box-shadow: 0 0 24px var(--accent-glow), 0 0 48px rgba(0,232,120,0.06);
+    transform: translateY(-1px);
+  }
+
+  .btn.primary:active { transform: translateY(0) scale(0.98); }
+
+  .btn.primary:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .btn.icon-only { padding: 10px 12px; }
+
+  /* 下拉路径提示 */
+  .path-suggestions {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-top: 4px;
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 100;
+    box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+  }
+
+  .path-suggestions.active { display: block; }
+
+  .path-suggestion-item {
+    padding: 10px 14px;
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s;
+  }
+
+  .path-suggestion-item:hover {
+    background: rgba(0,232,120,0.06);
+    color: var(--text-primary);
+  }
+
+  .path-suggestion-item .s-type {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.05);
+    color: var(--text-dim);
+    flex-shrink: 0;
+  }
+
+  /* 操作按钮区 */
+  .actions {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+
+  .actions .btn.primary {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* 进度指示器 */
+  .progress-indicator {
+    display: none;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    background: rgba(0,232,120,0.04);
+    border: 1px solid rgba(0,232,120,0.12);
+    border-radius: var(--radius-sm);
+    margin-bottom: 12px;
+  }
+
+  .progress-indicator.active { display: flex; }
+
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(0,232,120,0.15);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .progress-text {
+    font-size: 13px;
+    color: var(--accent);
+    font-family: var(--font-mono);
+    letter-spacing: 0.02em;
+  }
+
+  .progress-bar-wrap {
+    flex: 1;
+    height: 3px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #00d4ff);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.5s ease;
+    animation: pulse-bar 1.5s ease-in-out infinite;
+  }
+
+  @keyframes pulse-bar {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  /* 控制台 */
+  .console-card {
+    background: var(--bg-card);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    transition: max-height 0.4s ease;
+    max-height: 0;
+  }
+
+  .console-card.active { max-height: 500px; }
+
+  .console-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: rgba(0,0,0,0.3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .console-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .console-title .dot-live {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: blink 1s ease-in-out infinite;
+  }
+
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .console-body {
+    padding: 14px 16px;
+    max-height: 360px;
+    overflow-y: auto;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.7;
+    letter-spacing: 0.01em;
+    background: rgba(0,0,0,0.25);
+  }
+
+  .console-body::-webkit-scrollbar { width: 4px; }
+  .console-body::-webkit-scrollbar-track { background: transparent; }
+  .console-body::-webkit-scrollbar-thumb {
+    background: rgba(0,232,120,0.15);
+    border-radius: 2px;
+  }
+
+  .log-line {
+    padding: 2px 0;
+    color: var(--text-dim);
+    animation: fadeInLog 0.2s ease;
+  }
+
+  @keyframes fadeInLog {
+    from { opacity: 0; transform: translateX(-4px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+
+  .log-line.info  { color: var(--accent); }
+  .log-line.warn  { color: var(--warning); }
+  .log-line.error { color: var(--danger); }
+  .log-line.dim   { color: var(--text-dim); opacity: 0.6; }
+
+  /* 完成状态 */
+  .complete-badge {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: rgba(0,232,120,0.06);
+    border: 1px solid rgba(0,232,120,0.2);
+    border-radius: var(--radius-sm);
+    margin-bottom: 12px;
+    font-size: 14px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .complete-badge.active { display: flex; }
+
+  /* 错误状态 */
+  .error-badge {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: rgba(255,77,90,0.06);
+    border: 1px solid rgba(255,77,90,0.2);
+    border-radius: var(--radius-sm);
+    margin-bottom: 12px;
+    font-size: 14px;
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .error-badge.active { display: flex; }
+
+  /* 拖拽覆盖 */
+  .drag-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,232,120,0.04);
+    border: 2px dashed rgba(0,232,120,0.3);
+    z-index: 999;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    pointer-events: none;
+  }
+
+  .drag-overlay.active { display: flex; }
+
+  /* 响应式 */
+  @media (max-width: 640px) {
+    .app-container { padding: 16px; }
+    .main-card { padding: 20px; }
+    .path-input-wrap { flex-direction: column; }
+    .actions { flex-direction: column; }
+    .header h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- 拖拽覆盖层 -->
+<div class="drag-overlay" id="dragOverlay">
+  <span>释放以选择文件/文件夹</span>
+</div>
+
+<!-- 主容器 -->
+<div class="app-container">
+  <!-- 标题 -->
+  <div class="header">
+    <div class="logo-icon">&#x2B51;</div>
+    <h1>Smart<span>Trans</span></h1>
+    <p class="subtitle">智能文档翻译引擎 · 英译中</p>
+  </div>
+
+  <!-- 主卡片 -->
+  <div class="main-card">
+    <!-- 输入路径 -->
+    <div class="input-group" id="inputGroup">
+      <label class="input-label">
+        <span class="dot"></span> 待翻译文件 / 文件夹路径
+      </label>
+      <div class="path-input-wrap" style="position:relative;">
+        <div class="path-input" id="inputPathWrap">
+          <span class="file-icon">&#x1F4C1;</span>
+          <input type="text" id="inputPath"
+            placeholder="输入或拖拽文件/文件夹路径，如 D:\docs\README.md"
+            autocomplete="off" spellcheck="false">
+        </div>
+        <button class="btn icon-only" onclick="browsePath('inputPath','inputSuggestions')" title="浏览...">
+          &#x1F50D;
+        </button>
+        <div class="path-suggestions" id="inputSuggestions"></div>
+      </div>
+    </div>
+
+    <!-- 输出路径 -->
+    <div class="input-group" id="outputGroup">
+      <label class="input-label">
+        <span class="dot"></span> 输出路径（自动添加 _zh 后缀）
+      </label>
+      <div class="path-input-wrap" style="position:relative;">
+        <div class="path-input" id="outputPathWrap">
+          <span class="file-icon">&#x1F4BE;</span>
+          <input type="text" id="outputPath"
+            placeholder="自动生成，可手动修改"
+            autocomplete="off" spellcheck="false">
+        </div>
+        <button class="btn icon-only" onclick="browsePath('outputPath','outputSuggestions')" title="浏览...">
+          &#x1F50D;
+        </button>
+        <div class="path-suggestions" id="outputSuggestions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 完成/错误提示 -->
+  <div class="complete-badge" id="completeBadge">
+    <span>&#x2705;</span><span id="completeMsg">翻译完成</span>
+  </div>
+  <div class="error-badge" id="errorBadge">
+    <span>&#x274C;</span><span id="errorMsg">翻译出错</span>
+  </div>
+
+  <!-- 进度指示器 -->
+  <div class="progress-indicator" id="progressIndicator">
+    <div class="spinner"></div>
+    <span class="progress-text">翻译中...</span>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progressBar"></div>
+    </div>
+  </div>
+
+  <!-- 操作按钮 -->
+  <div class="actions">
+    <button class="btn primary" id="startBtn" onclick="startTranslation()">
+      <span>&#x25B6;</span> 开始翻译
+    </button>
+    <button class="btn" id="clearBtn" onclick="clearConsole()">
+      &#x1F5D1; 清空日志
+    </button>
+  </div>
+
+  <!-- 控制台 -->
+  <div class="console-card" id="consoleCard">
+    <div class="console-header">
+      <span class="console-title">
+        <span class="dot-live"></span> 翻译日志
+      </span>
+      <span style="font-size:11px;color:var(--text-dim);font-family:var(--font-mono)" id="logCount">0 条</span>
+    </div>
+    <div class="console-body" id="consoleBody">
+      <div class="log-line dim">等待翻译任务...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== 状态管理 ====================
+let isTranslating = false;
+let logLines = 0;
+
+// ==================== 初始化 ====================
+const inputPathEl = document.getElementById('inputPath');
+const outputPathEl = document.getElementById('outputPath');
+const consoleBody = document.getElementById('consoleBody');
+const consoleCard = document.getElementById('consoleCard');
+const progressIndicator = document.getElementById('progressIndicator');
+const progressBar = document.getElementById('progressBar');
+const startBtn = document.getElementById('startBtn');
+const completeBadge = document.getElementById('completeBadge');
+const errorBadge = document.getElementById('errorBadge');
+const dragOverlay = document.getElementById('dragOverlay');
+const logCountEl = document.getElementById('logCount');
+
+// ==================== 输出路径自动生成 ====================
+inputPathEl.addEventListener('input', async () => {
+  const val = inputPathEl.value.trim();
+  if (!val) {
+    outputPathEl.value = '';
+    outputPathEl.placeholder = '自动生成，可手动修改';
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/generate-output-path', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input_path: val }),
+    });
+    const data = await res.json();
+    if (data.output_path) {
+      outputPathEl.value = data.output_path;
+      outputPathEl.placeholder = data.output_path;
+    }
+  } catch (e) { /* ignore */ }
+});
+
+// ==================== 路径浏览 ====================
+async function browsePath(targetInputId, suggestionsId) {
+  const inputEl = document.getElementById(targetInputId);
+  const suggestionsEl = document.getElementById(suggestionsId);
+  const currentPath = inputEl.value.trim() || '';
+
+  if (suggestionsEl.classList.contains('active')) {
+    suggestionsEl.classList.remove('active');
+    return;
+  }
+
+  try {
+    const res = await fetch(`/api/browse?path=${encodeURIComponent(currentPath)}`);
+    const data = await res.json();
+
+    if (data.error) {
+      addLog(data.error, 'warn');
+      return;
+    }
+
+    suggestionsEl.innerHTML = '';
+
+    // 上级目录
+    if (data.parent) {
+      const upItem = document.createElement('div');
+      upItem.className = 'path-suggestion-item';
+      upItem.innerHTML = '<span>&#x1F4C1;</span> ../ (上级目录)';
+      upItem.onclick = (e) => {
+        e.stopPropagation();
+        inputEl.value = data.parent;
+        inputEl.dispatchEvent(new Event('input'));
+        suggestionsEl.classList.remove('active');
+        browsePath(targetInputId, suggestionsId);
+      };
+      suggestionsEl.appendChild(upItem);
+    }
+
+    // 目录和文件
+    data.items.forEach(item => {
+      const div = document.createElement('div');
+      div.className = 'path-suggestion-item';
+      const icon = item.type === 'directory' ? '&#x1F4C1;' : '&#x1F4C4;';
+      div.innerHTML = `<span>${icon}</span> ${item.name} <span class="s-type">${item.type === 'directory' ? '目录' : '文件'}</span>`;
+
+      if (item.type === 'directory') {
+        div.onclick = (e) => {
+          e.stopPropagation();
+          inputEl.value = item.path;
+          inputEl.dispatchEvent(new Event('input'));
+          suggestionsEl.classList.remove('active');
+          browsePath(targetInputId, suggestionsId);
+        };
+      } else {
+        div.onclick = (e) => {
+          e.stopPropagation();
+          inputEl.value = item.path;
+          inputEl.dispatchEvent(new Event('input'));
+          suggestionsEl.classList.remove('active');
+        };
+      }
+      suggestionsEl.appendChild(div);
+    });
+
+    suggestionsEl.classList.add('active');
+
+    // 点击外部关闭
+    setTimeout(() => {
+      document.addEventListener('click', function close(e) {
+        if (!suggestionsEl.contains(e.target) && e.target !== inputEl) {
+          suggestionsEl.classList.remove('active');
+          document.removeEventListener('click', close);
+        }
+      }, { once: true });
+    }, 100);
+
+  } catch (e) {
+    addLog('浏览目录失败: ' + e.message, 'error');
+  }
+}
+
+// ==================== 拖拽支持 ====================
+document.addEventListener('dragover', (e) => {
+  e.preventDefault();
+  dragOverlay.classList.add('active');
+});
+
+document.addEventListener('dragleave', (e) => {
+  if (e.target === document.documentElement || e.target === dragOverlay) {
+    dragOverlay.classList.remove('active');
+  }
+});
+
+document.addEventListener('drop', (e) => {
+  e.preventDefault();
+  dragOverlay.classList.remove('active');
+
+  // 尝试从拖拽的数据中获取路径
+  const items = e.dataTransfer.items;
+  if (items && items.length > 0) {
+    // 尝试获取文件系统入口
+    for (let i = 0; i < items.length; i++) {
+      const entry = items[i].webkitGetAsEntry ? items[i].webkitGetAsEntry() : null;
+      if (entry) {
+        // 对于本地拖拽，尝试从 dataTransfer 获取路径
+        const files = e.dataTransfer.files;
+        if (files && files.length > 0 && files[0].path) {
+          inputPathEl.value = files[0].path;
+          inputPathEl.dispatchEvent(new Event('input'));
+          addLog('已选择: ' + files[0].path, 'info');
+          return;
+        }
+      }
+    }
+  }
+
+  // 尝试从 text/plain 获取路径
+  const text = e.dataTransfer.getData('text/plain');
+  if (text) {
+    inputPathEl.value = text.trim();
+    inputPathEl.dispatchEvent(new Event('input'));
+    addLog('已接收路径: ' + text.trim(), 'info');
+  }
+});
+
+// ==================== 日志系统 ====================
+function addLog(message, type = '') {
+  if (logLines === 0) { consoleBody.innerHTML = ''; }
+  logLines++;
+
+  const div = document.createElement('div');
+  div.className = `log-line ${type}`;
+  div.textContent = message;
+  consoleBody.appendChild(div);
+  consoleBody.scrollTop = consoleBody.scrollHeight;
+
+  if (!consoleCard.classList.contains('active')) {
+    consoleCard.classList.add('active');
+  }
+
+  logCountEl.textContent = logLines + ' 条';
+}
+
+function clearConsole() {
+  consoleBody.innerHTML = '<div class="log-line dim">等待翻译任务...</div>';
+  logLines = 0;
+  logCountEl.textContent = '0 条';
+  consoleCard.classList.remove('active');
+  completeBadge.classList.remove('active');
+  errorBadge.classList.remove('active');
+}
+
+// ==================== 翻译控制 ====================
+async function startTranslation() {
+  if (isTranslating) return;
+
+  const inputPath = inputPathEl.value.trim();
+  let outputPath = outputPathEl.value.trim();
+
+  if (!inputPath) {
+    addLog('请指定待翻译的文件或文件夹路径', 'warn');
+    return;
+  }
+
+  if (!outputPath) {
+    // 自动生成
+    try {
+      const res = await fetch('/api/generate-output-path', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ input_path: inputPath }),
+      });
+      const data = await res.json();
+      outputPath = data.output_path || '';
+      outputPathEl.value = outputPath;
+    } catch (e) {
+      addLog('无法自动生成输出路径', 'error');
+      return;
+    }
+  }
+
+  // 清除之前的状态
+  clearConsole();
+  completeBadge.classList.remove('active');
+  errorBadge.classList.remove('active');
+  consoleCard.classList.add('active');
+
+  // 设置 UI 状态
+  isTranslating = true;
+  startBtn.disabled = true;
+  startBtn.innerHTML = '<div class="spinner"></div> 翻译中...';
+  progressIndicator.classList.add('active');
+  progressBar.style.width = '10%';
+
+  addLog('='.repeat(50), 'dim');
+  addLog('输入: ' + inputPath, 'info');
+  addLog('输出: ' + outputPath, 'info');
+  addLog('='.repeat(50), 'dim');
+
+  try {
+    const res = await fetch('/api/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input_path: inputPath,
+        output_path: outputPath,
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error || '请求失败');
+    }
+
+    // 读取 SSE 流
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const msg = JSON.parse(line.slice(6));
+            handleSSEMessage(msg);
+          } catch (e) { /* ignore parse errors */ }
+        }
+      }
+    }
+  } catch (e) {
+    addLog('错误: ' + e.message, 'error');
+    errorBadge.classList.add('active');
+    document.getElementById('errorMsg').textContent = '翻译失败: ' + e.message;
+    finishTranslation();
+  }
+}
+
+function handleSSEMessage(msg) {
+  switch (msg.type) {
+    case 'start':
+      addLog('翻译任务已启动 (ID: ' + msg.task_id + ')', 'info');
+      progressBar.style.width = '20%';
+      break;
+
+    case 'log':
+      addLog(msg.message);
+      // 根据日志内容判断进度
+      if (msg.message.includes('[Translate] 翻译第')) {
+        const match = msg.message.match(/(\d+)\/(\d+)/);
+        if (match) {
+          const pct = 20 + (parseInt(match[1]) / parseInt(match[2])) * 60;
+          progressBar.style.width = Math.min(pct, 80) + '%';
+        }
+      } else if (msg.message.includes('[Reflect]')) {
+        progressBar.style.width = '80%';
+      } else if (msg.message.includes('[Output]')) {
+        progressBar.style.width = '90%';
+      } else if (msg.message.includes('[Finalize]') || msg.message.includes('翻译任务完成')) {
+        progressBar.style.width = '95%';
+      }
+      break;
+
+    case 'info':
+      addLog(msg.message, 'info');
+      break;
+
+    case 'complete':
+      addLog('');
+      addLog(msg.message, 'info');
+      addLog('输出文件: ' + msg.output_path, 'info');
+      if (msg.exit_code !== undefined) {
+        addLog('退出码: ' + msg.exit_code, msg.exit_code === 0 ? 'info' : 'error');
+      }
+      progressBar.style.width = '100%';
+      completeBadge.classList.add('active');
+      document.getElementById('completeMsg').textContent =
+        '翻译完成! 输出: ' + msg.output_path;
+      setTimeout(finishTranslation, 500);
+      break;
+
+    case 'error':
+      addLog('错误: ' + msg.message, 'error');
+      errorBadge.classList.add('active');
+      document.getElementById('errorMsg').textContent = '翻译出错: ' + msg.message;
+      finishTranslation();
+      break;
+
+    case 'cancelled':
+      addLog(msg.message, 'warn');
+      finishTranslation();
+      break;
+
+    case 'heartbeat':
+      // 保持连接活跃
+      break;
+  }
+}
+
+function finishTranslation() {
+  isTranslating = false;
+  startBtn.disabled = false;
+  startBtn.innerHTML = '<span>&#x25B6;</span> 开始翻译';
+  progressIndicator.classList.remove('active');
+  setTimeout(() => { progressBar.style.width = '0%'; }, 300);
+}
+</script>
+
+</body>
+</html>
